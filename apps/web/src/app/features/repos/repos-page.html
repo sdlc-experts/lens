@@ -84,12 +84,14 @@
         </div>
       }
     </div>
-    <nav class="pager" aria-label="Pages">
-      <span class="small muted">Showing {{ range().from }}–{{ range().to }} of {{ range().total }}</span>
-      <div class="pager-btns">
-        <button class="btn btn-light" [disabled]="page() === 0" (click)="goPage(page() - 1)">Previous page</button>
-        <button class="btn btn-light" [disabled]="range().last" (click)="goPage(page() + 1)">Next page</button>
-      </div>
-    </nav>
   }
 </section>
+@if (list() && !error()) {
+  <nav class="pager" aria-label="Pages">
+    <span class="small muted">Showing {{ range().from }}–{{ range().to }} of {{ range().total }}</span>
+    <div class="pager-btns">
+      <button class="btn btn-light" [disabled]="page() === 0" (click)="goPage(page() - 1)">Previous page</button>
+      <button class="btn btn-light" [disabled]="range().last" (click)="goPage(page() + 1)">Next page</button>
+    </div>
+  </nav>
+}
