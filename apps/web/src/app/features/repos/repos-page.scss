@@ -13,12 +13,13 @@
 .active-filters { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
 /* The grid scrolls inside its region; the page itself never scrolls. Padding leaves room for the cards' offset shadow. */
-.scroller { flex: 1; min-height: 0; overflow: auto; margin-top: 16px; padding: 4px 8px 32px 4px; margin-left: -4px; margin-right: -8px; }
+.scroller { flex: 1; min-height: 0; overflow: auto; margin-top: 16px; padding: 4px 8px 16px 4px; margin-left: -4px; margin-right: -8px; }
 .count { margin: 0 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; align-items: stretch; }
 .ph { gap: 12px; }
 .empty { grid-column: 1 / -1; }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
+/* Pinned below the scroller (flex:none), so Previous/Next stay put while the grid scrolls, and the scroll region ends on a clean edge. */
+.pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: var(--line); }
 .pager-btns { display: flex; gap: 8px; }
 
 @media (max-width: 767.98px) {
