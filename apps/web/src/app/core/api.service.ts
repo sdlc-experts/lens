@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Analysis, Change, Conflicts, OnboardingPreview, ProposalPr, ProposalPreview, RepoCard, RepoFile, RepoList, RepoTree } from './models';
+import { Analysis, BatchCard, Change, Conflicts, OnboardingPreview, ProposalPr, ProposalPreview, RepoCard, RepoFile, RepoList, RepoTree } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -16,6 +16,11 @@ export class ApiService {
   /** The landing card: facts plus the widgets LENS.md declares (D-037). */
   card(repo: string): Promise<RepoCard> {
     return firstValueFrom(this.http.get<RepoCard>(`${this.base}/repos/${repo}/card`));
+  }
+
+  /** The cards of several repositories in one request (D-055). */
+  cards(repos: string[]): Promise<{ cards: BatchCard[] }> {
+    return firstValueFrom(this.http.post<{ cards: BatchCard[] }>(`${this.base}/repos/cards`, { repos }));
   }
 
   tree(repo: string, fresh = false): Promise<RepoTree> {

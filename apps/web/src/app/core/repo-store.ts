@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, WritableSignal, inject, signal } from '@angular/core';
 import { ApiService, UiError, toUiError } from './api.service';
-import { RepoCard, RepoTree } from './models';
+import { BatchCard, RepoCard, RepoTree } from './models';
 
 export interface Loaded<T> {
   loading: boolean;
@@ -8,8 +9,11 @@ export interface Loaded<T> {
   error?: UiError;
 }
 
+/** Most cards one request asks for: a page of the landing (D-055). */
+export const CARDS_PER_REQUEST = 24;
+
 /** At most this many card requests at once, so a long repository list doesn't flood the API. */
-const CARD_CONCURRENCY = 4;
+const CARD_CONCURRENCY = 2;
 
 /** Caches cards and trees per repository for the session, so moving between pages is instant. */
 @Injectable({ providedIn: 'root' })
@@ -17,22 +21,25 @@ export class RepoStore {
   private readonly api = inject(ApiService);
   private readonly cards = new Map<string, WritableSignal<Loaded<RepoCard>>>();
   private readonly trees = new Map<string, WritableSignal<Loaded<RepoTree>>>();
+  private pending: string[] = [];
+  private flushing = false;
   private queue: (() => Promise<void>)[] = [];
   private running = 0;
 
-  /** The repository's landing card, queued on first use. */
+  /**
+   * The repository's landing card, loaded on first use. Cards asked for in the same render go out
+   * together, a page per request, so a page of cards is one API call (D-055).
+   */
   card(repo: string) {
     let s = this.cards.get(repo);
     if (!s) {
-      const sig = signal<Loaded<RepoCard>>({ loading: true });
-      this.cards.set(repo, sig);
-      this.enqueue(() =>
-        this.api
-          .card(repo)
-          .then((data) => sig.set({ loading: false, data }))
-          .catch((e) => sig.set({ loading: false, error: toUiError(e, 'this repository') })),
-      );
-      s = sig;
+      s = signal<Loaded<RepoCard>>({ loading: true });
+      this.cards.set(repo, s);
+      this.pending.push(repo);
+      if (!this.flushing) {
+        this.flushing = true;
+        setTimeout(() => this.flush());
+      }
     }
     return s.asReadonly();
   }
@@ -62,6 +69,41 @@ export class RepoStore {
       .tree(repo, fresh)
       .then((data) => s.set({ loading: false, data }))
       .catch((e) => s.update((v) => ({ loading: false, data: v.data, error: toUiError(e, 'this repository') })));
+  }
+
+  private flush() {
+    this.flushing = false;
+    const repos = this.pending;
+    this.pending = [];
+    for (let i = 0; i < repos.length; i += CARDS_PER_REQUEST) {
+      const batch = repos.slice(i, i + CARDS_PER_REQUEST);
+      // The signals of this batch: a refresh may replace a repository's card meanwhile, and that one loads on its own.
+      const sigs = new Map(batch.map((repo) => [repo, this.cards.get(repo)!]));
+      this.enqueue(() =>
+        this.api
+          .cards(batch)
+          .then(({ cards }) => {
+            const byRepo = new Map(cards.map((c) => [c.repo, c]));
+            sigs.forEach((sig, repo) => this.settle(repo, sig, byRepo.get(repo)));
+          })
+          .catch((e) => sigs.forEach((sig) => sig.set({ loading: false, error: toUiError(e, 'this repository') }))),
+      );
+    }
+  }
+
+  /** One card of a batch; one that ran out of time is asked for alone. */
+  private settle(repo: string, sig: WritableSignal<Loaded<RepoCard>>, c: BatchCard | undefined) {
+    if (c?.card) return sig.set({ loading: false, data: c.card });
+    if (c?.error) {
+      const e = new HttpErrorResponse({ status: c.error.status, error: c.error.body, url: `${this.api.base}/repos/${repo}/card` });
+      return sig.set({ loading: false, error: toUiError(e, 'this repository') });
+    }
+    this.enqueue(() =>
+      this.api
+        .card(repo)
+        .then((data) => sig.set({ loading: false, data }))
+        .catch((e) => sig.set({ loading: false, error: toUiError(e, 'this repository') })),
+    );
   }
 
   private enqueue(job: () => Promise<void>) {
