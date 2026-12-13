@@ -6,6 +6,7 @@
 .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 8px; }
 .lede { margin: 8px 0 0; color: var(--muted); font-size: var(--text-sm); max-width: 80ch; }
 .facts { white-space: nowrap; }
+.head-acts { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
 
 .banner { flex: none; margin-top: 16px; max-width: 100ch; }
 .banner.focus { box-shadow: var(--pop); }
@@ -47,8 +48,10 @@
 @media (max-width: 767.98px) {
   .head-row { flex-direction: column; }
   .page-head.has-selection .head-row { display: none; }
-  .split { grid-template-columns: 1fr; flex: none; min-height: 0; }
-  .split:not(.has-selection) .detail-pane { display: none; }
+  .split { grid-template-columns: minmax(0, 1fr); flex: none; min-height: 0; }
+  .split:not(.has-selection):not(.show-overview) .detail-pane { display: none; }
+  /* Analyze repository's result shows above the tree, where the button that asked for it is. */
+  .split.show-overview:not(.has-selection) .detail-pane { order: -1; overflow: visible; }
   .split.has-selection .list-pane { display: none; }
   .tree { overflow: visible; }
   .keys { display: none; }

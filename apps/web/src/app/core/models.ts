@@ -185,6 +185,8 @@ export interface RepoList {
 }
 
 export interface PracticeFinding {
+  /** Set on a repository analysis: the area the check belongs to (D-054). */
+  area?: string;
   practice: string;
   verdict: 'pass' | 'warn' | 'fail';
   note: string;
@@ -200,6 +202,21 @@ export interface Analysis {
   gistBy: string;
   summary: string;
   practices: PracticeFinding[];
+  generatedAt: string;
+}
+
+/** The four areas "Analyze repository" judges (D-054). */
+export type RepoArea = 'clarity' | 'structure' | 'ai-practice' | 'context';
+
+export interface RepoAnalysis {
+  repo: string;
+  engine: string;
+  score: number;
+  /** What the docs cover, written by AI; empty when no model answered. */
+  gist: string;
+  gistBy: string;
+  summary: string;
+  practices: (PracticeFinding & { area: RepoArea })[];
   generatedAt: string;
 }
 

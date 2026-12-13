@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Analysis, BatchCard, Change, Conflicts, OnboardingPreview, ProposalPr, ProposalPreview, RepoCard, RepoFile, RepoList, RepoTree } from './models';
+import { Analysis, BatchCard, Change, Conflicts, OnboardingPreview, ProposalPr, ProposalPreview, RepoAnalysis, RepoCard, RepoFile, RepoList, RepoTree } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -52,6 +52,11 @@ export class ApiService {
 
   analyze(repo: string, path: string): Promise<Analysis> {
     return firstValueFrom(this.http.post<Analysis>(`${this.base}/repos/${repo}/analysis`, { path }));
+  }
+
+  /** Analyze repository: the docs of the whole repository (D-054). */
+  analyzeRepo(repo: string): Promise<RepoAnalysis> {
+    return firstValueFrom(this.http.post<RepoAnalysis>(`${this.base}/repos/${repo}/repo-analysis`, {}));
   }
 
   conflicts(repo: string, path: string): Promise<Conflicts> {

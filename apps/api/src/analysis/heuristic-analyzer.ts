@@ -64,22 +64,54 @@ export function resolveLink(from: string, href: string): string | null {
   return parts.join('/');
 }
 
-/** Links in the text that point at a Markdown file or heading that does not exist. */
-export function brokenLinks(doc: Pick<AnalysedDoc, 'path' | 'body'>, paths: Set<string>): string[] {
-  const body = doc.body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, ''); // code is not a link
-  const anchors = new Set([...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slugOf(m[1])));
-  const out = new Set<string>();
+/** A relative link in a document: its href, and the Markdown path it points at (null for a same-file anchor, '' for a path that cannot exist). */
+interface MdLink { href: string; path: string | null; anchor: string | undefined }
+
+/** Relative links to Markdown files and headings in the text. Code is not a link; external and non-Markdown targets are skipped. */
+function mdLinks(doc: Pick<AnalysedDoc, 'path' | 'body'>, body = codeless(doc.body)): MdLink[] {
+  const out: MdLink[] = [];
   for (const m of body.matchAll(/\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
     const href = m[1];
     if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('//')) continue; // external
     const [target, anchor] = href.split('#');
     if (!target) {
-      if (anchor && !anchors.has(decodeURIComponent(anchor).toLowerCase())) out.add(href);
+      if (anchor) out.push({ href, path: null, anchor });
       continue;
     }
     if (!/\.md$/i.test(target)) continue; // Lens sees only Markdown files, so other targets are not checked
-    const path = target.startsWith('/') ? target.slice(1) : resolveLink(doc.path, decodeURIComponent(target));
-    if (!path || !paths.has(path)) out.add(href);
+    let path: string | null;
+    try {
+      path = target.startsWith('/') ? target.slice(1) : resolveLink(doc.path, decodeURIComponent(target));
+    } catch {
+      path = ''; // a malformed %-escape: broken
+    }
+    out.push({ href, path: path ?? '', anchor });
+  }
+  return out;
+}
+
+const codeless = (body: string) => body.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+
+/** The Markdown paths a document links to, whether or not they exist. */
+export function linkedPaths(doc: Pick<AnalysedDoc, 'path' | 'body'>): string[] {
+  return [...new Set(mdLinks(doc).flatMap((l) => (l.path ? [l.path] : [])))];
+}
+
+/** Links in the text that point at a Markdown file or heading that does not exist. */
+export function brokenLinks(doc: Pick<AnalysedDoc, 'path' | 'body'>, paths: Set<string>): string[] {
+  const body = codeless(doc.body);
+  const anchors = new Set([...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slugOf(m[1])));
+  const out = new Set<string>();
+  for (const l of mdLinks(doc, body)) {
+    if (l.path === null) {
+      let a: string;
+      try {
+        a = decodeURIComponent(l.anchor!).toLowerCase();
+      } catch {
+        a = l.anchor!.toLowerCase();
+      }
+      if (!anchors.has(a)) out.add(l.href);
+    } else if (!l.path || !paths.has(l.path)) out.add(l.href);
   }
   return [...out].slice(0, 8);
 }
