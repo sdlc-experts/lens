@@ -42,6 +42,52 @@ export interface Analysis {
   generatedAt: string;
 }
 
+/** What "Analyze repository" judges (D-054). Lens's own headings for its findings, not a layout of anyone's docs. */
+export const REPO_AREAS = ['clarity', 'structure', 'ai-practice', 'context'] as const;
+export type RepoArea = (typeof REPO_AREAS)[number];
+
+export interface RepoFinding extends PracticeFinding {
+  area: RepoArea;
+}
+
+/** One Markdown file as "Analyze repository" sees it: its text and what LENS.md declares it to be, nothing else (D-033). */
+export interface RepoDoc {
+  path: string;
+  title: string;
+  /** Whether LENS.md declares it; 'undeclared' too when there is no valid LENS.md. */
+  declaredAs: 'item' | 'document' | 'undeclared';
+  /** The text without a leading front-matter block. */
+  body: string;
+  /** A Markdown agent doc (D-048). */
+  agent: boolean;
+}
+
+/** What "Analyze repository" reads (D-054): every Markdown file Lens shows, the agent docs, and LENS.md. */
+export interface RepoInput {
+  full: string;
+  docs: RepoDoc[];
+  /** Agent docs and folders of every vendor, Markdown or not (D-048). */
+  agentDocs: string[];
+  onboarded: boolean;
+  /** LENS.md parses and validates. */
+  valid: boolean;
+  lensMd: string | null;
+  /** GitHub cut the file list short. */
+  truncated: boolean;
+}
+
+export interface RepoAnalysis {
+  repo: string;
+  engine: string;
+  score: number;
+  /** What the docs cover, written by AI; empty when no model answered. */
+  gist: string;
+  gistBy: string;
+  summary: string;
+  practices: RepoFinding[];
+  generatedAt: string;
+}
+
 export interface ConflictFinding {
   path: string;
   key: string | null;

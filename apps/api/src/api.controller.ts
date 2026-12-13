@@ -142,6 +142,12 @@ export class ApiController {
     return this.analysis.analyze(await this.full(owner, repo), mdPath(body?.path));
   }
 
+  /** Analyze repository: the docs of the whole repository (D-054). */
+  @Post('repos/:owner/:repo/repo-analysis')
+  async analyzeRepo(@Param('owner') owner: string, @Param('repo') repo: string) {
+    return this.analysis.analyzeRepo(await this.full(owner, repo));
+  }
+
   /** Find conflicts within the item's collection, only when asked for (D-029). */
   @Post('repos/:owner/:repo/conflicts')
   async conflicts(@Param('owner') owner: string, @Param('repo') repo: string, @Body() body: { path?: unknown }) {

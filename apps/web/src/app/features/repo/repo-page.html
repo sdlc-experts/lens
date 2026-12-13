@@ -17,9 +17,17 @@
         <p class="lede">{{ d.project?.summary || d.repo.description || '' }} <span class="facts">{{ d.repo.markdownCount }} Markdown {{ d.repo.markdownCount === 1 ? 'file' : 'files' }} on {{ d.repo.defaultBranch }}.</span></p>
       }
     </div>
-    <button class="btn btn-light" (click)="refresh()" [disabled]="state().loading">
-      @if (state().loading && data()) { <span class="spinner"></span> Refreshing } @else { Refresh from GitHub }
-    </button>
+    <div class="head-acts">
+      @if (data()) {
+        <button class="btn btn-ai" [class.busy]="repoAnalysis().state === 'loading'" (click)="analyzeRepo()" [disabled]="repoAnalysis().state === 'loading'">
+          <app-icon name="sparkles" [size]="18" />
+          @if (repoAnalysis().state === 'loading') { Analyzing repository… } @else { Analyze repository }
+        </button>
+      }
+      <button class="btn btn-light" (click)="refresh()" [disabled]="state().loading">
+        @if (state().loading && data()) { <span class="spinner"></span> Refreshing } @else { Refresh from GitHub }
+      </button>
+    </div>
   </div>
 </header>
 
@@ -73,7 +81,7 @@
   }
   @if (d.repo.truncated) { <p class="banner small warn">GitHub cut this repository’s file list short, so some files may be missing.</p> }
 
-  <div class="split" [class.has-selection]="!!selectedFile()">
+  <div class="split" [class.has-selection]="!!selectedFile()" [class.show-overview]="repoAnalysis().state !== 'idle'">
     <aside class="list-pane card flush" aria-label="Project files">
       <div class="tools">
         <div class="tool-row">
@@ -107,7 +115,22 @@
           @if (card().data?.widgets?.length) {
             <app-widgets class="ov-widgets" [widgets]="card().data!.widgets" [link]="['/r', owner(), repo()]" />
           }
-          <p class="muted small">Pick a document from the tree to read it, analyze it, or propose a change.</p>
+          <p class="muted small">Pick a document from the tree to read it, analyze it, or propose a change. Analyze repository reviews all the docs together: clarity, structure, how AI coding agents are run, and context engineering.</p>
+          @switch (repoAnalysis().state) {
+            @case ('loading') {
+              <div class="analysis-ph card card-ai busy" aria-busy="true">
+                <div class="skeleton" style="height: 16px; width: 30%"></div>
+                <div class="skeleton" style="height: 14px; width: 70%; margin-top: 12px"></div>
+                <div class="skeleton" style="height: 14px; width: 55%; margin-top: 8px"></div>
+              </div>
+            }
+            @case ('done') {
+              @if (repoAnalysis(); as a) { @if (a.state === 'done') { <app-analysis-panel [analysis]="a.data" heading="Repository analysis" gistLabel="What these docs cover" /> } }
+            }
+            @case ('error') {
+              @if (repoAnalysis(); as a) { @if (a.state === 'error') { <app-error-note [error]="a.error" retryLabel="Retry analysis" (retry)="analyzeRepo()" /> } }
+            }
+          }
         </div>
       }
     </section>

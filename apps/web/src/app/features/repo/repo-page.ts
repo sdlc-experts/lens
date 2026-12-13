@@ -1,15 +1,19 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { RepoStore } from '../../core/repo-store';
 import { ErrorNote } from '../../shared/error-note';
 import { Icon } from '../../shared/icon';
 import { Widgets } from '../../shared/widgets';
-import { ProposalPr } from '../../core/models';
+import { ApiService, UiError, toUiError } from '../../core/api.service';
+import { ProposalPr, RepoAnalysis } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
+import { AnalysisPanel } from './analysis-panel';
 import { DocView } from './doc-view';
 import { OnboardSheet } from './onboard-sheet';
 import { ProposeSheet } from './propose-sheet';
 import { ProjectTree, filesOf } from './project-tree';
+
+type RepoAnalysisState = { state: 'idle' } | { state: 'loading' } | { state: 'done'; data: RepoAnalysis } | { state: 'error'; error: UiError };
 
 /** Where Lens's own format guide lives, for repositories that are not onboarded yet. */
 const FORMAT_URL = 'https://github.com/sdlc-experts/lens/blob/main/docs/LENS_FORMAT.md';
@@ -21,7 +25,7 @@ const FORMAT_URL = 'https://github.com/sdlc-experts/lens/blob/main/docs/LENS_FOR
 @Component({
   selector: 'app-repo-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icon, ErrorNote, Widgets, DocView, ProjectTree, ProposeSheet, OnboardSheet],
+  imports: [RouterLink, Icon, ErrorNote, Widgets, AnalysisPanel, DocView, ProjectTree, ProposeSheet, OnboardSheet],
   templateUrl: './repo-page.html',
   styleUrl: './repo-page.scss',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -48,6 +52,10 @@ export class RepoPage {
   private autoOpened = false;
   private readonly doc = viewChild(DocView);
   private readonly toast = inject(ToastService);
+  private readonly api = inject(ApiService);
+
+  /** "Analyze repository" (D-054): kept while documents are opened and closed, reset for another repository. */
+  protected readonly repoAnalysis = linkedSignal<string, RepoAnalysisState>({ source: () => this.full(), computation: () => ({ state: 'idle' }) });
 
   protected readonly state = computed(() => this.store.tree(this.full())());
   protected readonly data = computed(() => this.state().data ?? null);
@@ -75,6 +83,17 @@ export class RepoPage {
       this.autoOpened = true;
       queueMicrotask(() => sheet.open());
     });
+  }
+
+  protected async analyzeRepo() {
+    const full = this.full();
+    this.repoAnalysis.set({ state: 'loading' });
+    try {
+      const data = await this.api.analyzeRepo(full);
+      if (this.full() === full) this.repoAnalysis.set({ state: 'done', data });
+    } catch (e) {
+      if (this.full() === full) this.repoAnalysis.set({ state: 'error', error: toUiError(e, 'the repository analysis') });
+    }
   }
 
   protected refresh() {

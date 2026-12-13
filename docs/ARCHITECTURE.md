@@ -65,6 +65,7 @@ Local development runs the same Nest app on `127.0.0.1:3000` with env files (D-0
 | Review onboarding | `POST /api/repos/:o/:r/onboarding/preview` | Reads every `.md` file, infers collections, fields, vocabularies and documents (D-049), and returns the exact files: LENS.md plus the fixed section in the agent docs (AGENTS.md when there are none, D-048). On an onboarded repo whose Lens words are older, the same call plans the refresh. Writes nothing. |
 | Onboard | `POST /api/repos/:o/:r/onboarding` | Opens that pull request as the App, only on a person's click (D-034). |
 | Analyze | `POST /api/repos/:o/:r/analysis` `{path}` | Any document: a summary (AI, or picked from the text) and best-practice checks that read only the text and LENS.md (D-011, D-026–D-029, D-047). |
+| Analyze repository | `POST /api/repos/:o/:r/repo-analysis` | All the docs together: checks for clarity, structure, running AI coding agents and context engineering, by built-in rules and, with a key, AI (D-054). |
 | Find conflicts | `POST /api/repos/:o/:r/conflicts` `{path}` | Only for an item: compares it with the other items of its collection, on request (D-029, D-047). |
 
 ## 3. Stack

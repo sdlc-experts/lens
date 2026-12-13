@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { config } from '../config.js';
-import type { AnalysedDoc, Analysis, ConflictFinding } from './analysis.model.js';
-import { callClaudeForChecks, callClaudeForConflicts, claudeConfigured, describeLlmError, llmLog } from './claude-client.js';
+import type { AnalysedDoc, Analysis, ConflictFinding, RepoAnalysis, RepoInput } from './analysis.model.js';
+import { callClaudeForChecks, callClaudeForConflicts, callClaudeForRepo, claudeConfigured, describeLlmError, llmLog } from './claude-client.js';
 import { callOpenAi, openAiConfigured } from './openai-client.js';
+import { buildRepoPrompt, repoMaterial, validateRepoReview } from './repo-analyzer.js';
 import { AI_ENGINE, SUMMARY_MODEL } from './summarizer.js';
 import { buildChecksPrompt, buildConflictsPrompt, newNonce, validateLlmChecks, validateLlmConflicts } from './untrusted.js';
 
@@ -95,6 +96,34 @@ export async function findConflictsWithLlm(d: AnalysedDoc, others: AnalysedDoc[]
     return result;
   } catch (e) {
     llmLog.warn(`${p.name} conflict search failed (${describeLlmError(e)}); using the built-in rules`);
+    return null;
+  }
+}
+
+/**
+ * The review of a whole repository's docs by a model (D-054), hardened like the checks (D-017). Sends the index of
+ * Markdown files, the agent docs, the README and LENS.md. Returns null when no key is set, the call fails, or the
+ * answer does not validate, so the built-in checks stand.
+ */
+export async function checkRepoWithLlm(r: RepoInput, base: RepoAnalysis, claudeCall: LlmCall = callClaudeForRepo): Promise<RepoAnalysis | null> {
+  const p = provider(claudeCall);
+  if (!p) return null;
+  try {
+    const m = repoMaterial(r);
+    const findings = base.practices.map((f) => `${f.area}|${f.practice}|${f.verdict}|${f.note}`).join('\n');
+    const text = await cachedCall(
+      hash('repo', p.model, r.full, m.index, m.agents, m.readme, m.lens, findings),
+      () => {
+        const { system, user } = buildRepoPrompt(r, base, newNonce());
+        return p.call(system, user);
+      },
+      (t) => validateRepoReview(t, base, AI_ENGINE) !== null,
+    );
+    const result = text ? validateRepoReview(text, base, AI_ENGINE) : null;
+    if (!result) llmLog.warn(`${p.name} repository review was declined or did not validate; using the built-in checks`);
+    return result;
+  } catch (e) {
+    llmLog.warn(`${p.name} repository review failed (${describeLlmError(e)}); using the built-in checks`);
     return null;
   }
 }
