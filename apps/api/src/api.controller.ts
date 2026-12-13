@@ -3,9 +3,16 @@ import { AnalysisService } from './analysis/analysis.service.js';
 import { config } from './config.js';
 import { GithubService } from './github/github.service.js';
 import { LensRepoService } from './lens/lens-repo.service.js';
+import { settleAll } from './lens/batch.js';
 import { checkMdPath, ProposalError } from './lens/proposal.js';
 import { NAME } from './params.js';
 import { ReposService } from './repos/repos.service.js';
+
+/** Most cards one request asks for: the landing page shows 24 repositories at a time (D-055). */
+export const MAX_CARDS = 24;
+
+/** Cards are read 6 at a time; one may take 8 s and the whole batch 20 s, well under API Gateway's 29 s (D-055). */
+const CARD_LIMITS = { concurrency: 6, itemMs: 8_000, totalMs: 20_000 };
 
 function check(value: string, re: RegExp, what: string): string {
   if (!re.test(value)) throw new BadRequestException(`Bad ${what}`);
@@ -67,6 +74,30 @@ export class ApiController {
   @Get('repos/:owner/:repo/card')
   async card(@Param('owner') owner: string, @Param('repo') repo: string) {
     return this.lens.card(await this.full(owner, repo));
+  }
+
+  /**
+   * The cards of the repositories on screen in one request, so a page of cards is one Lambda invocation
+   * sharing one warm cache instead of one each (D-055). Each card carries its own result: a card, or the
+   * error its own request would have had. A card that ran out of time has neither: ask for it alone.
+   */
+  @Post('repos/cards')
+  async cards(@Body() body: { repos?: unknown }) {
+    const repos = body?.repos;
+    if (!Array.isArray(repos) || !repos.length || repos.length > MAX_CARDS || !repos.every((r) => typeof r === 'string')) {
+      throw new BadRequestException(`repos must list 1 to ${MAX_CARDS} repositories as owner/repo`);
+    }
+    const unique = [...new Set(repos as string[])];
+    const settled = await settleAll(
+      unique,
+      async (r) => {
+        const [owner, repo, ...rest] = r.split('/');
+        if (rest.length || !owner || !repo) throw new BadRequestException(`Bad repository ${r}`);
+        return this.lens.card(await this.full(owner, repo));
+      },
+      CARD_LIMITS,
+    );
+    return { cards: settled.map((s) => ({ repo: s.key, card: s.value, error: s.error })) };
   }
 
   /** The project tree, classified by LENS.md, with waiting Lens pull requests. */

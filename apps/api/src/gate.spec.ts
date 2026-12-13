@@ -120,6 +120,25 @@ describe('sign-in gate (LENS_AUTH=github)', () => {
     }
   });
 
+  it("checks access per card in a batch: a repository the person can't read or a foreign owner fails on its own card only (D-055)", async () => {
+    const gh = app.get(GithubService);
+    gh.allowedOwners = async () => new Set(['alice', 'acme']);
+    gh.permissions = async () => null;
+    const as = (r: request.Test) => r.set(host).set('Cookie', `${SESSION_COOKIE}=good`).set('Content-Type', 'application/json');
+    const server = app.getHttpServer();
+    const res = await as(request(server).post('/api/repos/cards')).send({ repos: ['acme/hidden', 'evil/docs', 'acme/a/b'] });
+    expect(res.status).toBe(201);
+    expect(res.body.cards.map((c: { repo: string; error?: { status: number } }) => [c.repo, c.error?.status])).toEqual([
+      ['acme/hidden', 404],
+      ['evil/docs', 403],
+      ['acme/a/b', 400],
+    ]);
+    expect(res.body.cards.every((c: { card?: unknown }) => c.card === undefined)).toBe(true);
+    for (const repos of [undefined, [], ['x/y', 3], Array.from({ length: 25 }, (_, i) => `acme/r${i}`)]) {
+      expect((await as(request(server).post('/api/repos/cards')).send({ repos })).status).toBe(400);
+    }
+  });
+
   it('refuses a cross-site sign-out', async () => {
     const res = await request(app.getHttpServer()).post('/api/auth/logout').set(host).set('Origin', 'https://evil.example').set('Content-Type', 'application/json').send({});
     expect(res.status).toBe(403);

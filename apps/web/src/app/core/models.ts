@@ -54,6 +54,13 @@ export interface RepoCard {
   widgets: Widget[];
 }
 
+/** One card of a batch (D-055): the card, the error its own request would have had, or neither when it ran out of time. */
+export interface BatchCard {
+  repo: string;
+  card?: RepoCard;
+  error?: { status: number; body: { message: string; detail?: string } };
+}
+
 export type FileKind = { kind: 'item'; collection: string } | { kind: 'document'; label?: string; role?: string; edit: 'text' | 'none' } | { kind: 'undeclared' };
 
 export type TreeFile = { type: 'file'; name: string; path: string; title?: string; key?: string; badges?: Badge[]; pending?: number[] } & FileKind;
