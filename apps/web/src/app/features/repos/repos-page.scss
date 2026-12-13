@@ -1,4 +1,4 @@
-:host { display: flex; flex-direction: column; padding: 32px 0 0; }
+:host { display: flex; flex-direction: column; padding: 32px 0 24px; }
 .page-head, .toolbar, .active-filters { flex: none; }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .lede { margin: 8px 0 0; color: var(--muted); max-width: 65ch; }
