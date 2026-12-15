@@ -5,6 +5,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'logo' },
-  template: `<img class="logo-mark" src="https://sdlc-experts.github.io/design/v1/logo-mark.svg" width="34" height="34" alt="" />Lens`,
+  template: `<img class="logo-mark" src="https://sdlc-experts.com/design/v1/logo-mark.svg" width="34" height="34" alt="" />Lens`,
 })
 export class Logo {}
