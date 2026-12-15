@@ -1,5 +1,5 @@
 ---
-id: "D-054"
+id: "D-056"
 title: "The design system is served from sdlc-experts.com/design, on AWS"
 status: "Decided"
 status_note: null
@@ -10,7 +10,7 @@ superseded_by: []
 tags: ["design", "hosting", "aws"]
 ---
 
-# D-054 — The design system is served from sdlc-experts.com/design · Decided
+# D-056 — The design system is served from sdlc-experts.com/design · Decided
 
 Noam: "host the site on s3 … do the same to design. reference design from here and from lens, make sure that the design css are reachable through sdlc-experts.com." This replaces D-043's update of 2026-12-08, which kept the design system on GitHub Pages.
 

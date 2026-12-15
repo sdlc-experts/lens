@@ -36,5 +36,5 @@ Noam: "why are we doing api.lens.*** instead of lens.sdlc-experts.com/api?"
 ## Updates
 - 2026-12-08: **Decided.** Noam: "lens frontend should move. deployed to s3 + cloudfront."
 - 2026-12-08: **The design system stays on GitHub Pages.** Noam would move it to S3 if Lens couldn't read it from Pages. It can: `sdlc-experts.github.io/design/v1` answers with `Access-Control-Allow-Origin: *`, checked on `tokens.css` and a font file. The stylesheets and the cross-origin font preloads work from any domain, so nothing moves (D-025).
-- 2026-12-10: **The design system moved after all** ([D-054](D-054-the-design-system-is-served-from-sdlc-experts-com-design.md)): it is served from `sdlc-experts.com/design`, on AWS, and Pages is off.
+- 2026-12-10: **The design system moved after all** ([D-056](D-056-the-design-system-is-served-from-sdlc-experts-com-design.md)): it is served from `sdlc-experts.com/design`, on AWS, and Pages is off.
 - 2026-12-08: **www.sdlc-experts.com stays on GitHub Pages.** It doesn't affect `/api`: that path lives on the `lens.` host, which has its own GoDaddy record pointing to CloudFront. The two hosts are independent. At the switch, the custom domain is removed from this repo's Pages settings, and the Pages workflow goes, so no Pages site still claims `lens.`.

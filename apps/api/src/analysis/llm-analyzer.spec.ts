@@ -3,7 +3,8 @@ import { checkHeuristically } from './heuristic-analyzer.js';
 
 const llm = vi.hoisted(() => ({ anthropicKey: 'test-key' as string | undefined, openaiKey: undefined as string | undefined }));
 vi.mock('../config.js', () => ({ config: { llm } }));
-const { checkWithLlm, clearAnalysisCache, findConflictsWithLlm } = await import('./llm-analyzer.js');
+const { checkRepoWithLlm, checkWithLlm, clearAnalysisCache, findConflictsWithLlm } = await import('./llm-analyzer.js');
+const { checkRepoHeuristically } = await import('./repo-analyzer.js');
 
 const mk = (path: string, title: string, body: string): AnalysedDoc => ({ path, key: path, title, kind: 'record', facts: [], body, badges: [], refs: [] });
 
@@ -80,5 +81,26 @@ describe('findConflictsWithLlm', () => {
     const call = vi.fn(async () => conflicts);
     expect(await findConflictsWithLlm(a, others, call)).toBeNull();
     expect(call).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkRepoWithLlm (D-054)', () => {
+  const input = { full: 'o/r', docs: [{ path: 'AGENTS.md', title: 'Rules', declaredAs: 'undeclared' as const, body: '# Rules\n\nRun npm test.', agent: true }], agentDocs: ['AGENTS.md'], onboarded: false, valid: false, lensMd: null, truncated: false };
+  const base = checkRepoHeuristically(input);
+  const reply = JSON.stringify({ gist: 'Agent rules only.', summary: 'Thin docs.', score: 40, practices: [{ area: 'ai-practice', practice: 'Boundaries', verdict: 'warn', note: 'Say what agents must not do.' }] });
+
+  it("uses the model's review, labelled only as AI, once while the docs are unchanged", async () => {
+    const call = vi.fn(async () => reply);
+    const r = (await checkRepoWithLlm(input, base, call))!;
+    await checkRepoWithLlm(input, base, call);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(r.engine).toBe('ai');
+    expect(r.gist).toBe('Agent rules only.');
+    expect(JSON.stringify(r)).not.toMatch(/claude|haiku|opus|sonnet|anthropic/i);
+  });
+
+  it('returns null without a key, so the built-in checks stand', async () => {
+    llm.anthropicKey = undefined;
+    expect(await checkRepoWithLlm(input, base, vi.fn())).toBeNull();
   });
 });

@@ -57,7 +57,7 @@ Local development runs the same Nest app on `127.0.0.1:3000` with env files (D-0
 |---|---|---|
 | Every screen | `GET /api/me` | Who Lens acts as: the signed-in person, or the `.env` owner locally. With sign-in on, this and every route below answer `401` without a session, and the UI shows Lens's sign-in page (§4). |
 | Sign-in | `GET /api/auth/login`, `GET /api/auth/callback`, `POST /api/auth/logout` | The only routes open without a session: GitHub's web sign-in with state and PKCE, the session cookie, and sign-out (D-045). |
-| Landing | `GET /api/repos` then `GET /api/repos/:o/:r/card` per repo | Lists repos (D-016). For each card: reads `LENS.md` (one blob), validates it, evaluates the declared **widgets**, reading only the front matter they need (cached by blob SHA). The UI never reads docs (D-037). |
+| Landing | `GET /api/repos` then `POST /api/repos/cards` for the page on screen | Lists repos (D-016). Then the cards of up to 24 repos in one request, so a page is one Lambda invocation (D-055). For each card: checks access, reads `LENS.md` (one blob), validates it, evaluates the declared **widgets**, reading only the front matter they need (cached by blob SHA). Each card carries its own result or error. One that ran out of time is asked for alone with `GET /api/repos/:o/:r/card`. The UI never reads docs (D-037). |
 | Repo page | `GET /api/repos/:o/:r/tree` | One git-tree call, Markdown paths only, classified by LENS.md: folders, items (with declared title and badges), documents, undeclared. Waiting Lens PRs are added (D-024). |
 | Document | `GET /api/repos/:o/:r/file?path=…` | The file's content, its body (front matter set apart, verbatim), its declared fields and relations, its edit mode (form, text, none), and the always-available `file.*` fields. |
 | Review a proposal | `POST /api/repos/:o/:r/proposals/preview` | Plans the commit with every check of a real proposal and returns each file before and after. Writes nothing. The UI shows it as the diff to review (D-036). |
@@ -65,6 +65,7 @@ Local development runs the same Nest app on `127.0.0.1:3000` with env files (D-0
 | Review onboarding | `POST /api/repos/:o/:r/onboarding/preview` | Reads every `.md` file, infers collections, fields, vocabularies and documents (D-049), and returns the exact files: LENS.md plus the fixed section in the agent docs (AGENTS.md when there are none, D-048). On an onboarded repo whose Lens words are older, the same call plans the refresh. Writes nothing. |
 | Onboard | `POST /api/repos/:o/:r/onboarding` | Opens that pull request as the App, only on a person's click (D-034). |
 | Analyze | `POST /api/repos/:o/:r/analysis` `{path}` | Any document: a summary (AI, or picked from the text) and best-practice checks that read only the text and LENS.md (D-011, D-026–D-029, D-047). |
+| Analyze repository | `POST /api/repos/:o/:r/repo-analysis` | All the docs together: checks for clarity, structure, running AI coding agents and context engineering, by built-in rules and, with a key, AI (D-054). |
 | Find conflicts | `POST /api/repos/:o/:r/conflicts` `{path}` | Only for an item: compares it with the other items of its collection, on request (D-029, D-047). |
 
 ## 3. Stack

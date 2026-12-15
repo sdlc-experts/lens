@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { config } from '../config.js';
 import { OpenAiHttpError } from './openai-client.js';
 import { SUMMARY_EFFORT, SUMMARY_MODEL, SUMMARY_SCHEMA, type SummaryCall } from './summarizer.js';
+import { REPO_SCHEMA } from './repo-analyzer.js';
 import { CHECKS_SCHEMA, CONFLICTS_SCHEMA } from './untrusted.js';
 
 /**
@@ -56,6 +57,9 @@ export const callClaudeForChecks = (system: string, user: string) => callClaudeJ
 
 /** Conflicts with the rest of the log, on request (D-029). */
 export const callClaudeForConflicts = (system: string, user: string) => callClaudeJson(system, user, CONFLICTS_SCHEMA, 2000);
+
+/** The review of a whole repository's docs (D-054). */
+export const callClaudeForRepo = (system: string, user: string) => callClaudeJson(system, user, REPO_SCHEMA, 3000);
 
 /**
  * What went wrong, without the error's message: an API error text can quote the request, and nothing

@@ -2,7 +2,7 @@
 
 An observation platform for the documentation of AI-managed code projects. It helps developers and non-developers stay in control of those docs.
 
-Lens never assumes how a repository keeps its Markdown. Each repository declares that in a root **`LENS.md`** ([format](docs/LENS_FORMAT.md)): which kinds of docs it has, their fields, and how to show them. Lens paints its screens from that declaration: repository cards, a project tree with badges, and each document with **Analyze**, **Open on GitHub** and **Propose changes**. Lens changes a repository only by pull requests from the **Lens GitHub App**, and only `.md` files.
+Lens never assumes how a repository keeps its Markdown. Each repository declares that in a root **`LENS.md`** ([format](docs/LENS_FORMAT.md)): which kinds of docs it has, their fields, and how to show them. Lens paints its screens from that declaration: repository cards, a project tree with badges, and each document with **Analyze**, **Open on GitHub** and **Propose changes**, and **Analyze repository** for all the docs together. Lens changes a repository only by pull requests from the **Lens GitHub App**, and only `.md` files.
 
 - **Repo:** https://github.com/sdlc-experts/lens
 - **Live:** https://lens.sdlc-experts.com/ (Angular 22 UI and the API, on AWS; sign in with GitHub)

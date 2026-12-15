@@ -54,6 +54,13 @@ export interface RepoCard {
   widgets: Widget[];
 }
 
+/** One card of a batch (D-055): the card, the error its own request would have had, or neither when it ran out of time. */
+export interface BatchCard {
+  repo: string;
+  card?: RepoCard;
+  error?: { status: number; body: { message: string; detail?: string } };
+}
+
 export type FileKind = { kind: 'item'; collection: string } | { kind: 'document'; label?: string; role?: string; edit: 'text' | 'none' } | { kind: 'undeclared' };
 
 export type TreeFile = { type: 'file'; name: string; path: string; title?: string; key?: string; badges?: Badge[]; pending?: number[] } & FileKind;
@@ -178,6 +185,8 @@ export interface RepoList {
 }
 
 export interface PracticeFinding {
+  /** Set on a repository analysis: the area the check belongs to (D-054). */
+  area?: string;
   practice: string;
   verdict: 'pass' | 'warn' | 'fail';
   note: string;
@@ -193,6 +202,21 @@ export interface Analysis {
   gistBy: string;
   summary: string;
   practices: PracticeFinding[];
+  generatedAt: string;
+}
+
+/** The four areas "Analyze repository" judges (D-054). */
+export type RepoArea = 'clarity' | 'structure' | 'ai-practice' | 'context';
+
+export interface RepoAnalysis {
+  repo: string;
+  engine: string;
+  score: number;
+  /** What the docs cover, written by AI; empty when no model answered. */
+  gist: string;
+  gistBy: string;
+  summary: string;
+  practices: (PracticeFinding & { area: RepoArea })[];
   generatedAt: string;
 }
 

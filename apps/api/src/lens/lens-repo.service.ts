@@ -1,9 +1,9 @@
 import { ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { GhRepo, GithubService } from '../github/github.service.js';
 import { codeSpan, inertText } from '../github/safe-text.js';
-import type { AnalysedDoc } from '../analysis/analysis.model.js';
+import type { AnalysedDoc, RepoDoc, RepoInput } from '../analysis/analysis.model.js';
 import type { CheckContext } from '../analysis/heuristic-analyzer.js';
-import { agentDocs, rootAgentDocs } from './agent-files.js';
+import { agentDocs, isMarkdownAgentDoc, rootAgentDocs } from './agent-files.js';
 import { parseLensMd, type Collection, type LensDeclaration, type LensProblem } from './declaration.js';
 import { buildTree, classify, evaluateWidgets, fileCore, readFrontMatter, resolve, toItem, toText, truthy, type FileKind, type Item, type TreeFolder, type TreeNode, type WidgetResult } from './evaluate.js';
 import { isOutdated, planOnboarding } from './onboarding.js';
@@ -346,6 +346,29 @@ export class LensRepoService {
       }
     }
     return { doc, ctx, peers: c ? docs : null };
+  }
+
+  /**
+   * What "Analyze repository" reads (D-054): every Markdown file Lens shows, with its text and what LENS.md declares
+   * it to be, the agent docs (D-048) and LENS.md. Nothing else is assumed.
+   */
+  async repoAnalysisInput(full: string): Promise<RepoInput> {
+    await this.requireAccess(full);
+    const s = await this.snapshot(full);
+    const files = await this.allTexts(s);
+    const docs = files.map(({ path, text }): RepoDoc => {
+      const body = text.replace(LEADING_BLOCK, '');
+      const k = s.decl ? classify(s.decl, path) : null;
+      return {
+        path,
+        title: body.match(/^#\s+(.+)$/m)?.[1].trim() ?? path.split('/').pop()!,
+        declaredAs: k && k.kind !== 'undeclared' ? k.kind : 'undeclared',
+        body,
+        agent: isMarkdownAgentDoc(path),
+      };
+    });
+    const lensMd = files.find((f) => f.path === LENS_MD)?.text ?? null;
+    return { full: s.full, docs, agentDocs: s.agentDocs, onboarded: s.onboarded, valid: s.onboarded && !!s.decl, lensMd, truncated: s.truncated };
   }
 
   private toDoc(s: Snapshot, path: string, text: string, c: Collection | null): AnalysedDoc {
