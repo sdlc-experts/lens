@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService, UiError, toUiError } from '../../core/api.service';
-import { renderMarkdown, slugOf } from '../../core/markdown';
+import { findTarget, renderMarkdown } from '../../core/markdown';
 import { Analysis, Conflicts, ProposalPr, RepoFile } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { Badges } from '../../shared/badges';
 import { ErrorNote } from '../../shared/error-note';
 import { Icon } from '../../shared/icon';
+import { MarkdownBody } from '../../shared/markdown-body';
 import { AnalysisPanel } from './analysis-panel';
 import { ConflictsPanel } from './conflicts-panel';
 import { ProposeMode, ProposeSheet } from './propose-sheet';
@@ -28,7 +29,7 @@ export function fieldText(v: unknown): string {
 @Component({
   selector: 'app-doc-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Badges, ErrorNote, Icon, AnalysisPanel, ConflictsPanel, ProposeSheet],
+  imports: [RouterLink, Badges, ErrorNote, Icon, MarkdownBody, AnalysisPanel, ConflictsPanel, ProposeSheet],
   templateUrl: './doc-view.html',
   styleUrl: './doc-view.scss',
 })
@@ -175,9 +176,16 @@ export class DocView {
       void this.router.navigate([], { relativeTo: this.route, queryParams: { path: decodeURIComponent(q) }, fragment: anchor || undefined });
     } else if (href.startsWith('#')) {
       e.preventDefault();
-      const want = decodeURIComponent(href.slice(1)).toLowerCase();
-      const host = e.currentTarget as HTMLElement;
-      [...host.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')].find((h) => slugOf(h.textContent ?? '') === want)?.scrollIntoView({ block: 'start' });
+      const fragment = href.slice(1);
+      findTarget(e.currentTarget as HTMLElement, fragment)?.scrollIntoView({ block: 'start' });
+      // Keep the fragment in the address, so a heading's # link can be copied and shared.
+      void this.router.navigate([], { relativeTo: this.route, queryParamsHandling: 'preserve', fragment, replaceUrl: true });
     }
+  }
+
+  /** Opened with a #fragment (a shared heading link, or a link from another document): scroll to it. */
+  protected jumpToFragment(host: HTMLElement) {
+    const fragment = this.route.snapshot.fragment;
+    if (fragment) queueMicrotask(() => findTarget(host, fragment)?.scrollIntoView({ block: 'start' }));
   }
 }

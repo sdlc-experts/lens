@@ -1,6 +1,7 @@
 /* The slide-over is .sheet from the design system, wider here for the editor and the diff. Layout only. */
 .sheet.wide { width: min(960px, 100vw); }
 .compose { display: flex; flex-direction: column; gap: 12px; }
+.compose > * { flex-shrink: 0; } /* a short window scrolls the sheet instead of squashing its parts */
 .lead-in { margin: 0 0 16px; font-size: var(--text-sm); color: var(--ink); }
 
 .modes, .seg { display: inline-flex; align-self: flex-start; border: var(--line); border-radius: var(--radius-pill); background: var(--white); overflow: hidden; }
@@ -17,6 +18,13 @@ fieldset.form legend { grid-column: 1 / -1; margin-bottom: 0; }
 .refs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .refs .chip { max-width: 100%; }
 .ref-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Refs picker: the design system's .input with a .popover list under it. Layout only. */
+.combo { position: relative; }
+.options { position: absolute; z-index: 2; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; max-height: 264px; overflow-y: auto; }
+.options li { line-height: var(--hit); padding: 0 12px; border-radius: var(--radius-field); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.options li.active { background: var(--lilac-soft); }
+.options li.none { color: var(--muted); cursor: default; }
 .hint { margin: 4px 0 0; color: var(--muted); }
 .text-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .text-head .field-label { margin: 0; }

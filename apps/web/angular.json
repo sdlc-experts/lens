@@ -30,7 +30,8 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              { "input": "node_modules/katex/dist/katex.min.css", "bundleName": "katex", "inject": false }
             ]
           },
           "configurations": {
