@@ -36,16 +36,28 @@ function loadMermaid() {
     });
     return mermaid;
   });
+  mermaidReady.catch(() => (mermaidReady = null)); // a failed load is tried again next time
   return mermaidReady;
 }
 
+let katexStyles: Promise<void> | null = null;
+
 function loadKatexStyles() {
-  if (document.querySelector('link[data-katex]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = 'katex.css';
-  link.dataset['katex'] = '';
-  document.head.append(link);
+  katexStyles ??= new Promise<void>((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'katex.css';
+    link.onload = () => resolve();
+    const fail = () => {
+      katexStyles = null; // try again next time
+      link.remove();
+      reject(new Error('katex.css did not load'));
+    };
+    link.onerror = fail;
+    setTimeout(() => !link.sheet && fail(), 8000); // never a placeholder that spins forever
+    document.head.append(link);
+  });
+  return katexStyles;
 }
 
 /** A short note under a block that could not be drawn; the code above it stays. */
@@ -56,11 +68,30 @@ function note(after: Element, text: string) {
   after.after(p);
 }
 
+/**
+ * Puts a loading placeholder in a block's place, synchronously, before its library loads: the source would
+ * otherwise flash on screen until it is drawn. `restore` puts the source back, if drawing fails.
+ */
+function placeholder(block: HTMLElement, label: string) {
+  const ph = document.createElement('div');
+  ph.className = `skeleton md-loading ${block.classList.contains('diagram-src') ? 'diagram-loading' : 'math-loading'}`;
+  ph.setAttribute('role', 'status');
+  ph.innerHTML = `<span class="sr-only">${label}</span>`;
+  block.replaceWith(ph);
+  return { ph, restore: () => ph.isConnected && ph.replaceWith(block) };
+}
+
 async function drawDiagrams(host: HTMLElement, live: () => boolean) {
-  const blocks = [...host.querySelectorAll<HTMLElement>('pre.diagram-src')];
+  const blocks = [...host.querySelectorAll<HTMLElement>('pre.diagram-src')].map((pre) => ({ pre, ...placeholder(pre, 'Drawing the diagram') }));
   if (!blocks.length) return;
-  const mermaid = await loadMermaid();
-  for (const pre of blocks) {
+  let mermaid: Awaited<ReturnType<typeof loadMermaid>>;
+  try {
+    mermaid = await loadMermaid();
+  } catch (e) {
+    blocks.forEach((b) => b.restore());
+    throw e;
+  }
+  for (const { pre, ph, restore } of blocks) {
     if (!live()) return;
     const id = `lens-diagram-${++diagramCount}`;
     try {
@@ -78,28 +109,38 @@ async function drawDiagrams(host: HTMLElement, live: () => boolean) {
         drawn.setAttribute('width', String(Math.ceil(width)));
         drawn.style.maxWidth = 'none';
       }
-      pre.replaceWith(figure);
+      ph.replaceWith(figure);
     } catch {
       document.getElementById(id)?.remove(); // Mermaid leaves its scratch element behind on a parse error
+      restore();
       note(pre, "Couldn't draw this diagram. Its Mermaid source is shown instead.");
     }
   }
 }
 
 async function drawMath(host: HTMLElement, live: () => boolean) {
-  const blocks = [...host.querySelectorAll<HTMLElement>('pre.math-block, code.math-inline')];
+  const blocks = [...host.querySelectorAll<HTMLElement>('pre.math-block, code.math-inline')].map((el) =>
+    el.tagName === 'PRE' ? { el, ...placeholder(el, 'Drawing the math') } : { el, ph: el, restore: () => true },
+  );
   if (!blocks.length) return;
-  const { default: katex } = await import('katex');
+  let katex: typeof import('katex').default;
+  try {
+    // KaTeX and its stylesheet together: math drawn before its styles arrive shows twice for a moment.
+    [{ default: katex }] = await Promise.all([import('katex'), loadKatexStyles()]);
+  } catch (e) {
+    blocks.forEach((b) => b.restore());
+    throw e;
+  }
   if (!live()) return;
-  loadKatexStyles();
-  for (const el of blocks) {
+  for (const { el, ph, restore } of blocks) {
     const display = el.tagName === 'PRE';
     const out = document.createElement(display ? 'div' : 'span');
     out.className = display ? 'math display' : 'math';
     try {
       katex.render(el.textContent ?? '', out, { displayMode: display, throwOnError: true, trust: false, maxSize: 20, maxExpand: 500 });
-      el.replaceWith(out);
+      ph.replaceWith(out);
     } catch {
+      restore();
       el.title = "Couldn't draw this math";
     }
   }

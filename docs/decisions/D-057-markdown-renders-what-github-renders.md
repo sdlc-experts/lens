@@ -28,3 +28,6 @@ Noam asked for Mermaid charts "and other common md stuff". A Mermaid block showe
 - **New dependencies** (D-004): `mermaid`, `katex`, `highlight.js` and `marked-footnote`. Each covers a format people already write in their docs. Writing our own would be larger and less safe.
 - **Design** (D-025): code colours, task boxes, `<details>`, footnotes, diagram frames, heading links and a `sun` callout for warnings were added to `sdlc-experts/design` (`v1/components.css`). They show in Lens once that change is merged.
 - **Images stay off** (D-017). Mermaid diagrams are drawn in the browser and never load anything from outside.
+
+## Updates
+- 2026-12-22: **No flash of source while drawing.** Noam saw a diagram's Mermaid source for a moment before the picture. Diagrams and blocks of math now get a `.skeleton` placeholder in the same step that puts the HTML on the page, and their source comes back only if drawing fails. KaTeX draws once its stylesheet has loaded, or gives up after 8 seconds and shows the TeX. Test: `markdown-enhance.spec.ts`.

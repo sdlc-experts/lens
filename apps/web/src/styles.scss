@@ -23,6 +23,9 @@ main.page > :not(router-outlet) { flex: 1; min-height: 0; }
 .md h1 { display: none; }
 /* A decision ID linked in the text (D-011) reads as an ID. */
 .md a.dref { font-family: var(--mono); font-size: 0.875em; font-weight: 600; }
+/* Where a diagram or a block of math is being drawn (D-057): a .skeleton of about its size. */
+.md .diagram-loading { height: 240px; }
+.md .math-loading { height: 3.5em; }
 
 /* Route change: a short cross-fade, no slide. */
 ::view-transition-old(root) { animation: var(--t-1) var(--ease-in) both fade-out; }
