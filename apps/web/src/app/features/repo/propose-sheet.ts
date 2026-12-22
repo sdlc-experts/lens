@@ -4,6 +4,7 @@ import { renderMarkdown } from '../../core/markdown';
 import { Change, FormControl, ProposalPr, ProposalPreview, RepoFile } from '../../core/models';
 import { ErrorNote } from '../../shared/error-note';
 import { DiffFiles } from '../../shared/diff-files';
+import { MarkdownBody } from '../../shared/markdown-body';
 import { MdEditor } from '../../shared/md-editor';
 
 export type ProposeMode = 'edit' | 'move' | 'delete' | 'create';
@@ -42,7 +43,7 @@ const same = (a: FieldValue, b: FieldValue) => (Array.isArray(a) && Array.isArra
 @Component({
   selector: 'app-propose-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ErrorNote, MdEditor, DiffFiles],
+  imports: [ErrorNote, MdEditor, MarkdownBody, DiffFiles],
   templateUrl: './propose-sheet.html',
   styleUrl: './propose-sheet.scss',
 })
@@ -170,14 +171,74 @@ export class ProposeSheet {
     return c.options?.find((o) => o.name === key)?.label ?? key;
   }
 
-  /** Adds the item whose title (or key) was typed or picked from the list; anything else stays in the box. */
-  protected addRef(c: FormControl, box: HTMLInputElement) {
-    const typed = box.value.trim().toLowerCase();
-    if (!typed) return;
-    const hit = c.options?.find((o) => o.label.toLowerCase() === typed || o.name.toLowerCase() === typed);
-    if (!hit) return;
-    if (!this.refs(c.field).includes(hit.name)) this.setValue(c.field, [...this.refs(c.field), hit.name]);
-    box.value = '';
+  /** The refs picker that is open (one at a time): its field, what was typed, and the highlighted option. */
+  protected readonly pick = signal<{ field: string | null; query: string; active: number }>({ field: null, query: '', active: 0 });
+
+  protected pickerOpen(field: string): boolean {
+    return this.pick().field === field;
+  }
+
+  /** The options not picked yet whose title or key contains what was typed. */
+  protected matches(c: FormControl): { name: string; label: string }[] {
+    const taken = this.refs(c.field);
+    const q = this.pick().field === c.field ? this.pick().query.trim().toLowerCase() : '';
+    return (c.options ?? []).filter((o) => !taken.includes(o.name) && (!q || o.label.toLowerCase().includes(q) || o.name.toLowerCase().includes(q)));
+  }
+
+  protected openPicker(field: string) {
+    if (this.pick().field !== field) this.pick.set({ field, query: '', active: 0 });
+  }
+
+  protected typePicker(field: string, query: string) {
+    this.pick.set({ field, query, active: 0 });
+  }
+
+  protected hoverOption(i: number) {
+    this.pick.update((p) => ({ ...p, active: i }));
+  }
+
+  protected closePicker(field: string) {
+    if (this.pick().field === field) this.pick.set({ field: null, query: '', active: 0 });
+  }
+
+  /** Arrows move, Enter adds, Escape closes the list (not the sheet), Backspace in an empty box removes the last pick. */
+  protected pickerKey(c: FormControl, e: KeyboardEvent) {
+    const list = this.matches(c);
+    const p = this.pick();
+    switch (e.key) {
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        e.preventDefault();
+        if (p.field !== c.field) return this.openPicker(c.field);
+        if (!list.length) return;
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        this.hoverOption((p.active + step + list.length) % list.length);
+        queueMicrotask(() => document.getElementById(`ps-o-${c.field}-${this.pick().active}`)?.scrollIntoView({ block: 'nearest' }));
+        return;
+      }
+      case 'Enter':
+        e.preventDefault();
+        if (p.field === c.field && list[p.active]) this.addRef(c, list[p.active].name);
+        return;
+      case 'Escape':
+        if (p.field === c.field) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.closePicker(c.field);
+        }
+        return;
+      case 'Backspace': {
+        const picked = this.refs(c.field);
+        if (!p.query && picked.length) this.removeRef(c.field, picked[picked.length - 1]);
+        return;
+      }
+    }
+  }
+
+  /** Adds a picked item and keeps the list open for the next one. */
+  protected addRef(c: FormControl, key: string) {
+    if (!this.refs(c.field).includes(key)) this.setValue(c.field, [...this.refs(c.field), key]);
+    this.pick.set({ field: c.field, query: '', active: 0 });
   }
 
   protected removeRef(field: string, key: string) {

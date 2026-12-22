@@ -84,10 +84,24 @@
                               }
                             </div>
                           }
-                          <input class="input" [id]="'ps-f-' + c.field" [attr.list]="'ps-l-' + c.field" [disabled]="c.locked" placeholder="Type to find, then pick from the list" autocomplete="off" (change)="addRef(c, $any($event.target))" />
-                          <datalist [id]="'ps-l-' + c.field">
-                            @for (o of c.options ?? []; track o.name) { @if (!refs(c.field).includes(o.name)) { <option [value]="o.label"></option> } }
-                          </datalist>
+                          <div class="combo">
+                            <input class="input" [id]="'ps-f-' + c.field" [disabled]="c.locked" placeholder="Search to add" autocomplete="off"
+                              role="combobox" aria-autocomplete="list" [attr.aria-expanded]="pickerOpen(c.field)" [attr.aria-controls]="'ps-l-' + c.field"
+                              [attr.aria-activedescendant]="pickerOpen(c.field) && matches(c).length ? 'ps-o-' + c.field + '-' + pick().active : null"
+                              [value]="pick().field === c.field ? pick().query : ''"
+                              (focus)="openPicker(c.field)" (click)="openPicker(c.field)" (input)="typePicker(c.field, $any($event.target).value)"
+                              (keydown)="pickerKey(c, $event)" (blur)="closePicker(c.field)" />
+                            @if (pickerOpen(c.field)) {
+                              <ul class="popover options" role="listbox" [id]="'ps-l-' + c.field" [attr.aria-label]="c.field">
+                                @for (o of matches(c); track o.name; let i = $index) {
+                                  <li role="option" [id]="'ps-o-' + c.field + '-' + i" [class.active]="i === pick().active" [attr.aria-selected]="i === pick().active"
+                                    (mousedown)="$event.preventDefault()" (mouseenter)="hoverOption(i)" (click)="addRef(c, o.name)">{{ o.label }}</li>
+                                } @empty {
+                                  <li class="none" aria-disabled="true">{{ pick().query ? 'No matches' : 'Nothing left to add' }}</li>
+                                }
+                              </ul>
+                            }
+                          </div>
                         }
                         @default {
                           <input class="input" [id]="'ps-f-' + c.field" [disabled]="c.locked" [value]="textValue(c.field)" (input)="setValue(c.field, $any($event.target).value)" />
@@ -107,7 +121,7 @@
                   </div>
                 </div>
                 @if (showPreview()) {
-                  <div class="prose md preview" [innerHTML]="previewHtml()"></div>
+                  <div class="prose md preview" [appMarkdown]="previewHtml()"></div>
                 } @else {
                   @for (k of [editorKey()]; track k) { <app-md-editor class="editor" [value]="body()" label="the text" (valueChange)="body.set($event)" /> }
                 }
@@ -135,7 +149,7 @@
                 </div>
               </div>
               @if (showPreview()) {
-                <div class="prose md preview" [innerHTML]="previewHtml()"></div>
+                <div class="prose md preview" [appMarkdown]="previewHtml()"></div>
               } @else {
                 <app-md-editor class="editor" [value]="newText()" label="the new file" (valueChange)="newText.set($event)" />
               }

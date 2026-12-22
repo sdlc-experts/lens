@@ -79,7 +79,7 @@
     @if (f.frontMatter && !f.item) {
       <details class="fm small"><summary>Front matter</summary><pre class="mono">{{ f.frontMatter }}</pre></details>
     }
-    <div class="prose md body" [innerHTML]="html()" (click)="onBodyClick($event)"></div>
+    <div class="prose md body" [appMarkdown]="html()" (rendered)="jumpToFragment($event)" (click)="onBodyClick($event)"></div>
     <p class="small path"><span class="mono">{{ f.path }}</span> · {{ f.file.words }} words</p>
   </article>
 }
