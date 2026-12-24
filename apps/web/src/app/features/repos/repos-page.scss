@@ -18,6 +18,10 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px; align-items: stretch; }
 .ph { gap: 12px; }
 .empty { grid-column: 1 / -1; }
+.add { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.add h2 { font-size: var(--text-lg); margin: 0; }
+.add p { margin: 0; }
+.add .btn { margin-top: auto; }
 /* Pinned below the scroller (flex:none), so Previous/Next stay put while the grid scrolls, and the scroll region ends on a clean edge. */
 .pager { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 16px; border-top: var(--line); }
 .pager-btns { display: flex; gap: 8px; }

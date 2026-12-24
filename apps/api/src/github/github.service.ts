@@ -5,6 +5,9 @@ import { config } from '../config.js';
 
 const API = 'https://api.github.com';
 
+/** A fresh read still reuses an answer this young, so checking again never becomes a call per request. */
+const FRESH_MS = 5_000;
+
 export interface GhOrg {
   login: string;
   avatar_url: string;
@@ -80,11 +83,14 @@ export class GithubService {
     return currentUser().login;
   }
 
-  /** Organizations the person belongs to. Cached for 5 minutes per person. */
-  async orgs(): Promise<GhOrg[]> {
+  /**
+   * Organizations the person belongs to. Cached for 5 minutes per person; `fresh` asks GitHub again, for
+   * someone who just installed the App on another organization (D-058).
+   */
+  async orgs(fresh = false): Promise<GhOrg[]> {
     const login = this.login.toLowerCase();
     const hit = this.ownersCache.get(login);
-    if (hit && Date.now() - hit.at < 300_000) return hit.orgs;
+    if (hit && Date.now() - hit.at < (fresh ? FRESH_MS : 300_000)) return hit.orgs;
     const orgs = config.auth === 'github' ? await this.installedOrgs() : await this.paginate<GhOrg>('/user/orgs');
     this.ownersCache.set(login, { at: Date.now(), orgs });
     return orgs;
@@ -106,8 +112,8 @@ export class GithubService {
   }
 
   /** Accounts whose repos Lens may show: the person plus their organizations. */
-  async allowedOwners(): Promise<Set<string>> {
-    return new Set([this.login, ...(await this.orgs()).map((o) => o.login)].map((l) => l.toLowerCase()));
+  async allowedOwners(fresh = false): Promise<Set<string>> {
+    return new Set([this.login, ...(await this.orgs(fresh)).map((o) => o.login)].map((l) => l.toLowerCase()));
   }
 
   /**
@@ -153,12 +159,13 @@ export class GithubService {
 
   /**
    * Repos the GitHub App is installed on in the person's account and organizations, by full name →
-   * installation id. Every landing card asks, so it is kept for 30 seconds per person.
+   * installation id. Every landing card asks, so it is kept for 30 seconds per person
+   * (`fresh` asks again).
    */
-  appRepos(): Promise<Map<string, number>> {
+  appRepos(fresh = false): Promise<Map<string, number>> {
     const login = this.login.toLowerCase();
     const hit = this.appReposCache.get(login);
-    if (hit && Date.now() - hit.at < 30_000) return hit.repos;
+    if (hit && Date.now() - hit.at < (fresh ? FRESH_MS : 30_000)) return hit.repos;
     const repos = this.readAppRepos();
     this.appReposCache.set(login, { at: Date.now(), repos });
     repos.catch(() => this.appReposCache.delete(login));

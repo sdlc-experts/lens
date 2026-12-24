@@ -25,7 +25,12 @@ export interface RepoSummary {
 export class ReposService {
   constructor(private readonly gh: GithubService) {}
 
-  async list(): Promise<{ appConfigured: boolean; installUrl: string | null; owners: OwnerSummary[]; repos: RepoSummary[] }> {
+  /** `fresh` reads the person's organizations and the App's repositories again, not from the cache (D-058). */
+  async list(fresh = false): Promise<{ appConfigured: boolean; installUrl: string | null; owners: OwnerSummary[]; repos: RepoSummary[] }> {
+    if (fresh) {
+      await this.gh.orgs(true);
+      await this.gh.appRepos(true);
+    }
     const [repos, appRepos, orgs] = await Promise.all([this.gh.listRepos(), this.gh.appRepos(), this.gh.orgs()]);
     return {
       appConfigured: this.gh.appConfigured,

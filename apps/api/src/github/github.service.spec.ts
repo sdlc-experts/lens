@@ -1,4 +1,5 @@
 import { runAs } from '../auth/request-user.js';
+import { ReposService } from '../repos/repos.service.js';
 import { GithubService, type GhRepo } from './github.service.js';
 
 const repo = (full: string): GhRepo =>
@@ -46,5 +47,46 @@ describe('GithubService per person (D-044)', () => {
     expect(await runAs({ login: 'bob', token: 't' }, () => gh.permissions('acme/docs'))).toMatchObject({ push: false });
     expect(await runAs({ login: 'bob', token: 't' }, () => gh.permissions('acme/secret'))).toBeNull();
     expect(seen).toEqual(['alice /repos/acme/docs', 'bob /repos/acme/docs', 'bob /repos/acme/secret']);
+  });
+});
+
+describe('Connecting an organization (D-058)', () => {
+  /** GitHub before and after the App is installed on acme, 10 seconds later. */
+  function connecting() {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const gh = new GithubService();
+    const state = { orgs: [] as string[], calls: 0 };
+    gh.paginate = (async (path: string) => {
+      if (path.startsWith('/user/orgs')) {
+        state.calls++;
+        return state.orgs.map((login) => ({ login }));
+      }
+      return path.startsWith('/user/repos') ? state.orgs.map((o) => repo(`${o}/docs`)) : [];
+    }) as GithubService['paginate'];
+    return { gh, state, later: (ms: number) => (now += ms) };
+  }
+  const alice = <T>(fn: () => T) => runAs({ login: 'alice', token: 't' }, fn);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('regression: a fresh list shows an organization connected a moment ago', async () => {
+    const { gh, state, later } = connecting();
+    const repos = new ReposService(gh);
+    expect((await alice(() => repos.list())).owners.map((o) => o.login)).toEqual(['alice']);
+    state.orgs = ['acme'];
+    later(10_000);
+    expect((await alice(() => repos.list())).owners.map((o) => o.login)).toEqual(['alice']);
+    const fresh = await alice(() => repos.list(true));
+    expect(fresh.owners.map((o) => o.login)).toEqual(['alice', 'acme']);
+    expect(fresh.repos.map((r) => r.fullName)).toEqual(['acme/docs']);
+  });
+
+  it('asks GitHub at most once in 5 seconds, however often fresh is asked for', async () => {
+    const { gh, state, later } = connecting();
+    for (let i = 0; i < 5; i++) await alice(() => gh.allowedOwners(true));
+    expect(state.calls).toBe(1);
+    later(5_000);
+    await alice(() => gh.allowedOwners(true));
+    expect(state.calls).toBe(2);
   });
 });

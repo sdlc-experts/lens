@@ -64,7 +64,7 @@ It copies the secrets the hosted API needs into SSM SecureStrings under your `LE
 
 Production gets its own `SESSION_SECRET`, made by the script, never your local one. The script prints only parameter names, and values never go on a command line (D-006). Re-run it after changing a secret: it keeps the existing session secret, so nobody is signed out.
 
-**5. The GitHub App.** In its settings, add `https://<your domain>/api/auth/callback` as a callback URL.
+**5. The GitHub App.** In its settings, add `https://<your domain>/api/auth/callback` as a callback URL, and set the **Setup URL** to `https://<your domain>/connect` with **Redirect on update** on, so people return to Lens after connecting an organization (D-058).
 
 **6. Deploy.** Run `npm run deploy` from Linux, macOS or WSL; Windows can't make the Lambda package. Or deploy from GitHub Actions: set the repo variables below, and every push to `main` deploys.
 

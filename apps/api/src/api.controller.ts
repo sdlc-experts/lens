@@ -44,7 +44,10 @@ export class ApiController {
   private async full(owner: string, repo: string): Promise<string> {
     check(owner, NAME, 'owner');
     check(repo, NAME, 'repo');
-    if (!(await this.gh.allowedOwners()).has(owner.toLowerCase())) throw new ForbiddenException(`${owner} is not ${this.gh.login} or one of their organizations`);
+    const login = owner.toLowerCase();
+    // Unknown owner: ask GitHub again before refusing, in case the App was just installed there (D-058).
+    const allowed = (await this.gh.allowedOwners()).has(login) || (await this.gh.allowedOwners(true)).has(login);
+    if (!allowed) throw new ForbiddenException(`${owner} is not ${this.gh.login} or one of their organizations`);
     const full = `${owner}/${repo}`;
     if (config.auth === 'github' && !(await this.gh.permissions(full))) throw new NotFoundException(`${full} was not found, or you can't read it on GitHub`);
     return full;
@@ -66,8 +69,8 @@ export class ApiController {
   }
 
   @Get('repos')
-  list() {
-    return this.repos.list();
+  list(@Query('fresh') fresh?: string) {
+    return this.repos.list(fresh === '1');
   }
 
   /** The landing card: repository facts and the widgets LENS.md declares (D-037). */
