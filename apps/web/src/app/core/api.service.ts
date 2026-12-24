@@ -9,8 +9,9 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   readonly base = environment.apiUrl;
 
-  repos(): Promise<RepoList> {
-    return firstValueFrom(this.http.get<RepoList>(`${this.base}/repos`));
+  /** `fresh` makes the API ask GitHub again which organizations and repositories the App can reach (D-058). */
+  repos(fresh = false): Promise<RepoList> {
+    return firstValueFrom(this.http.get<RepoList>(`${this.base}/repos${fresh ? '?fresh=1' : ''}`));
   }
 
   /** The landing card: facts plus the widgets LENS.md declares (D-037). */

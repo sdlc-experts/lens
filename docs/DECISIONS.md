@@ -6,7 +6,7 @@ One file per decision in [decisions/](decisions/), with front matter (`id`, `tit
 
 **Status:** `Decided`, `Proposed` (Claude recommends, Noam decides), `Open`, `Superseded`, `Withdrawn`, `Closed`.
 
-**Next free ID: D-058**. Only the main session assigns IDs.
+**Next free ID: D-059**. Only the main session assigns IDs.
 
 | ID | Decision | Status |
 |----|----------|--------|
@@ -64,3 +64,4 @@ One file per decision in [decisions/](decisions/), with front matter (`id`, `tit
 | [D-055](decisions/D-055-landing-cards-load-a-page-per-request.md) | The landing page asks for a page of cards in one request | Decided |
 | [D-056](decisions/D-056-the-design-system-is-served-from-sdlc-experts-com-design.md) | The design system is served from sdlc-experts.com/design, on AWS | Decided |
 | [D-057](decisions/D-057-markdown-renders-what-github-renders.md) | Markdown renders what GitHub renders: diagrams, math, code colours, alerts, footnotes | Decided |
+| [D-058](decisions/D-058-connect-organizations-step.md) | Lens tells people how to connect organizations it can't see | Decided |

@@ -83,7 +83,9 @@ export class LensRepoService {
   /** The App must be installed on a repository before Lens reads or changes it (D-010). */
   async access(full: string): Promise<{ ok: boolean; installUrl: string | null; installation: number | null }> {
     if (!this.gh.appConfigured) return { ok: false, installUrl: null, installation: null };
-    const inst = (await this.gh.appRepos()).get(full.toLowerCase()) ?? null;
+    const key = full.toLowerCase();
+    // Not there: the App may have just been installed, and this API instance may hold an older list (D-058).
+    const inst = (await this.gh.appRepos()).get(key) ?? (await this.gh.appRepos(true)).get(key) ?? null;
     return { ok: inst !== null, installUrl: this.gh.installUrl, installation: inst };
   }
 

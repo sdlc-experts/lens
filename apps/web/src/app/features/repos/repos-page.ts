@@ -1,6 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { ApiService, UiError, toUiError } from '../../core/api.service';
+import { ConnectStep } from '../../core/connect-step';
 import { RepoList } from '../../core/models';
+import { SessionService } from '../../core/session.service';
 import { ErrorNote } from '../../shared/error-note';
 import { Icon } from '../../shared/icon';
 import { RepoCardComponent } from './repo-card';
@@ -46,12 +49,20 @@ export class ReposPage {
   protected readonly me = computed(() => this.owners().find((o) => o.type === 'user')?.login ?? '');
 
   constructor() {
+    // After the first sign-in, show how to connect organizations: GitHub never tells Lens which are missing (D-058).
+    const session = inject(SessionService);
+    const step = inject(ConnectStep);
+    const router = inject(Router);
+    effect(() => {
+      const me = session.me();
+      if (me?.auth === 'github' && !step.seen(me.login)) void router.navigateByUrl('/connect', { replaceUrl: true });
+    });
     this.load();
   }
 
-  protected load() {
+  protected load(fresh = false) {
     this.error.set(null);
-    this.api.repos().then((l) => this.list.set(l)).catch((e) => this.error.set(toUiError(e, 'your repositories')));
+    this.api.repos(fresh).then((l) => this.list.set(l)).catch((e) => this.error.set(toUiError(e, 'your repositories')));
   }
 
   protected readonly filtered = computed(() => {
